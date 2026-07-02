@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Единый инбокс</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0f1012; --card:#1a1b1e; --card2:#222327; --fg:#f3f3f3; --muted:#9a9ca3;
+    --border:#2c2d31; --accent:#5b8cff; --accent-fg:#ffffff;
+    --bubble-in:#26272d; --bubble-out:#5b8cff; --bubble-out-fg:#ffffff;
+    --danger:#ff5d5d; --radius:18px; --radius-sm:12px;
+    --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  #app{display:flex;flex-direction:column;min-height:100vh;padding-top:var(--safe-top);}
+
+  header{padding:18px 16px 10px;display:flex;align-items:center;justify-content:space-between;}
+  header h1{font-size:20px;margin:0;font-weight:700;}
+  .tabs{display:flex;gap:8px;padding:0 16px 14px;}
+  .tab{flex:1;text-align:center;padding:10px 0;border-radius:var(--radius-sm);background:var(--card);color:var(--muted);font-weight:600;font-size:14px;}
+  .tab.active{background:var(--accent);color:var(--accent-fg);}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;padding:0 16px 14px;}
+  .stat{background:var(--card);border-radius:var(--radius);padding:14px 12px;}
+  .stat .num{font-size:24px;font-weight:800;}
+  .stat .lbl{font-size:11px;color:var(--muted);margin-top:2px;}
+
+  main{flex:1;overflow-y:auto;padding-bottom:calc(20px + var(--safe-bottom));}
+  .section{padding:0 16px;}
+  .card{background:var(--card);border-radius:var(--radius);padding:6px;margin-bottom:14px;}
+  .card-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px;}
+  .card-header h2{font-size:15px;margin:0;font-weight:700;}
+  .btn{border:none;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer;background:var(--card2);color:var(--fg);}
+  .btn.accent{background:var(--accent);color:var(--accent-fg);}
+  .btn.danger{background:var(--danger);color:#fff;}
+  .btn:active{transform:scale(0.96);}
+  .btn-row{display:flex;gap:8px;}
+
+  .dialog-row{display:flex;align-items:center;gap:10px;padding:12px;border-radius:var(--radius-sm);}
+  .dialog-row:active{background:var(--card2);}
+  .avatar{width:42px;height:42px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;}
+  .dialog-info{flex:1;min-width:0;}
+  .dialog-top{display:flex;justify-content:space-between;gap:8px;}
+  .dialog-peer{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dialog-time{font-size:11px;color:var(--muted);flex-shrink:0;}
+  .dialog-bottom{display:flex;justify-content:space-between;gap:8px;margin-top:2px;}
+  .dialog-text{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dialog-meta{font-size:11px;color:var(--muted);flex-shrink:0;}
+  .badge{color:var(--danger);font-weight:900;margin-left:4px;}
+  .empty{padding:30px 14px;text-align:center;color:var(--muted);font-size:14px;}
+
+  .account-row{display:flex;align-items:center;gap:10px;padding:12px;}
+  .account-info{flex:1;min-width:0;}
+  .account-name{font-weight:700;font-size:14px;}
+  .account-status{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .icon-btn{background:none;border:none;color:var(--muted);font-size:18px;padding:6px;cursor:pointer;}
+
+  .swatches{display:flex;gap:10px;padding:10px 12px 14px;}
+  .swatch{width:34px;height:34px;border-radius:50%;border:2px solid transparent;cursor:pointer;}
+  .swatch.active{border-color:var(--fg);}
+
+  /* Окно переписки */
+  #conv{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:50;padding-top:var(--safe-top);}
+  #conv.open{display:flex;}
+  .conv-header{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;border-bottom:1px solid var(--border);}
+  .conv-header .back{font-size:22px;background:none;border:none;color:var(--fg);cursor:pointer;padding:0 6px 0 0;}
+  .conv-header .who{flex:1;min-width:0;}
+  .conv-header .who .name{font-weight:700;font-size:15px;}
+  .conv-header .who .sub{font-size:12px;color:var(--muted);}
+  .conv-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;}
+  .bubble-row{display:flex;}
+  .bubble-row.out{justify-content:flex-end;}
+  .bubble{max-width:78%;padding:9px 12px;border-radius:16px;background:var(--bubble-in);font-size:14px;line-height:1.35;}
+  .bubble-row.out .bubble{background:var(--bubble-out);color:var(--bubble-out-fg);}
+  .bubble .meta{font-size:11px;opacity:.65;margin-bottom:3px;font-weight:600;}
+  .bubble img{max-width:100%;border-radius:10px;margin-top:4px;display:block;}
+  .bubble-actions{display:flex;gap:10px;margin-top:5px;opacity:.8;font-size:12px;}
+  .bubble-actions span{cursor:pointer;}
+  .conv-input{display:flex;gap:8px;padding:10px 12px calc(10px + var(--safe-bottom));border-top:1px solid var(--border);align-items:flex-end;}
+  .conv-input textarea{flex:1;resize:none;border:none;border-radius:18px;background:var(--card2);color:var(--fg);padding:10px 14px;font-size:14px;font-family:inherit;max-height:100px;}
+  .conv-input textarea:focus{outline:2px solid var(--accent);}
+  .round-icon{width:38px;height:38px;border-radius:50%;border:none;background:var(--card2);color:var(--fg);font-size:17px;flex-shrink:0;cursor:pointer;}
+  .round-icon.send{background:var(--accent);color:var(--accent-fg);}
+
+  /* Модалки */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:100;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:18px 16px calc(18px + var(--safe-bottom));max-height:85vh;overflow-y:auto;}
+  .modal h3{margin:0 0 14px;font-size:17px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .field input, .field select, .field textarea{width:100%;border:1px solid var(--border);background:var(--card2);color:var(--fg);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;font-family:inherit;}
+  .field textarea{resize:vertical;}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+  .note{font-size:12px;color:var(--muted);background:var(--card2);border-radius:var(--radius-sm);padding:10px;margin-top:6px;}
+
+  .toast{position:fixed;bottom:calc(20px + var(--safe-bottom));left:50%;transform:translateX(-50%);background:var(--card2);color:var(--fg);padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;opacity:0;transition:opacity .25s;pointer-events:none;}
+  .toast.show{opacity:1;}
+
+  ::-webkit-scrollbar{display:none;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Единый инбокс</h1>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="dialogs">Диалоги</div>
+    <div class="tab" data-tab="accounts">Аккаунты</div>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<!-- Окно переписки -->
+<div id="conv">
+  <div class="conv-header">
+    <button class="back" id="convBack">‹</button>
+    <div class="who">
+      <div class="name" id="convName"></div>
+      <div class="sub" id="convSub"></div>
+    </div>
+    <button class="icon-btn" id="convDelete" title="Удалить чат">🗑</button>
+  </div>
+  <div class="conv-messages" id="convMessages"></div>
+  <div class="conv-input">
+    <button class="round-icon" id="attachBtn">📎</button>
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+    <textarea id="replyText" rows="1" placeholder="Сообщение"></textarea>
+    <button class="round-icon send" id="sendBtn">➤</button>
+  </div>
+</div>
+
+<!-- Модалка: добавить/изменить аккаунт -->
+<div class="modal-bg" id="accountModalBg">
+  <div class="modal">
+    <h3 id="accountModalTitle">Добавить аккаунт</h3>
+    <div class="field">
+      <label>Платформа</label>
+      <select id="platformSelect"></select>
+    </div>
+    <div class="field">
+      <label>Название (для себя)</label>
+      <input id="accountName" placeholder="Например, «Магазин Цветы»">
+    </div>
+    <div id="dynamicFields"></div>
+    <div class="note" id="platformNote" style="display:none;"></div>
+    <div class="modal-actions">
+      <button class="btn" id="accountCancel">Отмена</button>
+      <button class="btn accent" id="accountSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка: редактировать сообщение -->
+<div class="modal-bg" id="editModalBg">
+  <div class="modal">
+    <h3>Редактировать сообщение</h3>
+    <div class="field"><textarea id="editText" rows="4"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn" id="editCancel">Отмена</button>
+      <button class="btn accent" id="editSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
